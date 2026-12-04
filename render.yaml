@@ -1,6 +1,7 @@
 # Render Blueprint for an isolated OpenJarvis integration test service.
 # This deploys the API adapter on Render Free and uses NVIDIA-hosted NIM
 # inference. It is for development/evaluation only, never production traffic.
+# Isolated development-only service; never attach this Blueprint to Spinela production.
 services:
   - type: web
     name: openjarvis-spinela-test
