@@ -11,7 +11,8 @@ services:
     dockerfilePath: ./deploy/docker/Dockerfile
     dockerContext: .
     # Render Docker commands do not interpolate $PORT. Keep both values aligned.
-    dockerCommand: serve --host 0.0.0.0 --port 10000 --engine nim --model openai/gpt-oss-20b
+    # Use an active NVIDIA-hosted free endpoint model (gpt-oss-20b endpoint deprecated).
+    dockerCommand: serve --host 0.0.0.0 --port 10000 --engine nim --model nvidia/nemotron-3.5-lightning-30b-a3b
     healthCheckPath: /health
     autoDeploy: true
     envVars:
