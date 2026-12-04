@@ -43,7 +43,7 @@ def _run_fake_jarvis(tmp_path: Path, argv: list[str]) -> list[str]:
     """Run an argv assembled with Docker's exec-form ENTRYPOINT semantics."""
     fake_jarvis = tmp_path / "jarvis"
     fake_jarvis.write_text(
-        "#!/bin/sh\nprintf '%s\\0' \"$@\"\n",
+        "#!/bin/sh\nprintf '%s\\n' \"$@\"\n",
         encoding="utf-8",
     )
     fake_jarvis.chmod(0o755)
@@ -52,10 +52,10 @@ def _run_fake_jarvis(tmp_path: Path, argv: list[str]) -> list[str]:
         check=True,
         capture_output=True,
     )
-    return completed.stdout.rstrip(b"\0").decode().split("\0")
+    return completed.stdout.decode().splitlines()
 
 
-def test_render_selects_cloud_engine_through_the_serve_cli(tmp_path: Path) -> None:
+def test_render_selects_nim_engine_through_the_serve_cli(tmp_path: Path) -> None:
     service = _service()
     command = service["dockerCommand"]
     assert "$" not in command
@@ -73,15 +73,15 @@ def test_render_selects_cloud_engine_through_the_serve_cli(tmp_path: Path) -> No
         "--port",
         "10000",
         "--engine",
-        "cloud",
+        "nim",
         "--model",
-        "gpt-4o-mini",
+        "openai/gpt-oss-20b",
     ]
     parsed = serve.make_context("serve", args[1:])
     assert parsed.params["host"] == "0.0.0.0"
     assert parsed.params["port"] == 10000
-    assert parsed.params["engine_key"] == "cloud"
-    assert parsed.params["model_name"] == "gpt-4o-mini"
+    assert parsed.params["engine_key"] == "nim"
+    assert parsed.params["model_name"] == "openai/gpt-oss-20b"
     assert "OPENJARVIS_ENGINE" not in _env_vars(service)
     assert _env_vars(service)["PORT"] == {"key": "PORT", "value": "10000"}
 
@@ -130,18 +130,20 @@ def test_render_public_bind_generates_an_api_key() -> None:
     }
 
 
-def test_render_contract_requires_one_supported_cloud_provider() -> None:
+def test_render_contract_requires_nim_provider_and_authentication() -> None:
     service = _service()
     env = _env_vars(service)
 
     assert service["runtime"] == "docker"
     assert service["dockerfilePath"] == "./deploy/docker/Dockerfile"
     assert service["healthCheckPath"] == "/health"
-    assert env["OPENAI_API_KEY"] == {"key": "OPENAI_API_KEY", "sync": False}
-    # Every sync:false entry is mandatory during initial Blueprint creation.
+    assert service["plan"] == "free"
+    assert env["NIM_API_KEY"] == {"key": "NIM_API_KEY", "sync": False}
+    assert "OPENAI_API_KEY" not in env
+    # Only the NVIDIA key is manually supplied during initial Blueprint creation.
     assert [
         item["key"] for item in service["envVars"] if item.get("sync") is False
-    ] == ["OPENAI_API_KEY"]
+    ] == ["NIM_API_KEY"]
 
 
 def test_render_free_tier_ephemeral_storage_is_explicitly_documented() -> None:
