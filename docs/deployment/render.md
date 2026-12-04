@@ -1,45 +1,66 @@
-# Deploy on Render
+# Deploy an isolated OpenJarvis test service on Render
 
-The repository's `render.yaml` is a minimal Render Blueprint for the
-OpenJarvis API server. It builds `deploy/docker/Dockerfile`, binds the server to
-Render's default web-service port (`10000`), and uses OpenAI's `gpt-4o-mini`
-through the cloud engine.
+This Blueprint is intended only for development and integration testing of
+Spinela with OpenJarvis. It deploys the OpenJarvis API adapter on Render Free
+and sends inference requests to NVIDIA-hosted NIM at
+`https://integrate.api.nvidia.com`.
 
-## Create the service
+**This is not a production deployment.** NVIDIA Developer Program access to
+hosted NIM endpoints is for prototyping, research, development and testing.
+NVIDIA states that serving real end users or conducting non-testing activity
+is production use and requires an NVIDIA AI Enterprise license.
 
-1. Open Render's **New Blueprint Instance** flow and select your OpenJarvis
-   fork.
-2. Provide `OPENAI_API_KEY` when Render asks for the Blueprint secret.
-3. Apply the Blueprint and wait for `/health` to become healthy.
-4. Retrieve the generated `OPENJARVIS_API_KEY` from the Render dashboard and
-   send it as `Authorization: Bearer <key>` with API requests.
+## Prerequisites
 
-The Blueprint pins both the `PORT` environment variable and the server's
-`--port` argument to `10000`. Render's Docker command does not expand `$PORT`,
-so if you customize the service port, update both values in `render.yaml`.
+1. A Render account with access to the Free web-service plan.
+2. An NVIDIA Developer Program account and an API key for a model with a
+   currently available free endpoint in the NVIDIA API catalog.
+3. Review the model's current rate limits, availability and usage terms in
+   the NVIDIA API catalog before testing.
 
-The Blueprint deliberately requires one provider key. Render treats every
-`sync: false` environment variable as an input during initial creation, so
-listing every optional cloud provider would incorrectly require credentials
-for all of them. To use another provider, install its corresponding OpenJarvis
-inference extra in the image, change `--model` to a model that provider serves,
-and replace the secret in your own Blueprint.
+The Blueprint currently selects `openai/gpt-oss-20b`. If that endpoint is
+unavailable to the account or has changed its model identifier, update
+`--model` in `render.yaml` to the exact model ID shown in the catalog.
 
-## Storage and free-instance limits
+## Create the test service
 
-!!! warning "Free instances do not preserve OpenJarvis data"
-    Render's free web-service filesystem is ephemeral. Everything written to
-    `/home/openjarvis/.openjarvis` — including configuration, credentials,
-    connector tokens, local databases, and learned state — is lost whenever
-    the service restarts, spins down, or redeploys. Free instances also spin
-    down after periods without inbound traffic and are not suitable for
-    production or durable personal-assistant state.
+1. In Render, create a **New Blueprint Instance** from this fork and select
+   branch `spinela/nim-free-test-blueprint`.
+2. When prompted, supply `NIM_API_KEY` as a secret. Do not commit this key
+   to GitHub or place it in frontend code.
+3. Review the planned resource. It should create a separate Free web service
+   named `openjarvis-spinela-test`; it must not adopt or modify any existing
+   Spinela service.
+4. Apply the Blueprint only after reviewing the plan.
+5. After deployment, retrieve the generated `OPENJARVIS_API_KEY` from the
+   Render dashboard. Send it as `Authorization: Bearer <key>` to the
+   OpenJarvis API.
 
-For durable state, upgrade the service to a paid instance and attach a
-persistent disk at `/home/openjarvis/.openjarvis`, or configure the relevant
-feature to use an external managed datastore. Only data below a persistent
-disk's mount path survives a restart; attaching a disk elsewhere does not
-preserve the default OpenJarvis home.
+The NIM engine uses the NVIDIA-hosted endpoint by default. It supports
+`NIM_HOST` as an optional override and reads `NIM_API_KEY` for bearer
+authentication. The Render service itself is separately protected by the
+generated `OPENJARVIS_API_KEY`.
 
-The Blueprint intentionally does not declare a disk because Render does not
-support persistent disks on free services.
+## Important limitations
+
+- NVIDIA Developer Program hosted NIM access is for development, research
+  and evaluation, not production use with real end users.
+- Render Free services spin down when idle and may have cold-start latency.
+- The Render Free filesystem is ephemeral. Files under
+  `/home/openjarvis/.openjarvis`, including local databases, caches,
+  connector tokens and learned state, can be lost on restart, spin-down or
+  redeploy.
+- Do not store Spinela's durable memory in OpenJarvis. Keep the existing
+  Spinela PostgreSQL memory as the source of truth.
+- Do not send personal or sensitive user data to this test service.
+- Do not connect this test service to the production PWA or backend.
+
+## Test boundary
+
+Validate only health, authenticated API access, a synthetic prompt, response
+format and provider error handling. Use synthetic data and a non-production
+test client. A successful `/health` response does not prove inference works;
+run a separate authenticated chat-completion test.
+
+The production Spinela backend, database, credentials, PWA and existing Render
+services must remain unchanged throughout this test.
