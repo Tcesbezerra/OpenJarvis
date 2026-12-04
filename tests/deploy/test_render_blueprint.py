@@ -43,7 +43,7 @@ def _run_fake_jarvis(tmp_path: Path, argv: list[str]) -> list[str]:
     """Run an argv assembled with Docker's exec-form ENTRYPOINT semantics."""
     fake_jarvis = tmp_path / "jarvis"
     fake_jarvis.write_text(
-        "#!/bin/sh\\nprintf '%s\\\\0' \\"$@\\"\\n",
+        "#!/bin/sh\nprintf '%s\\n' \"$@\"\n",
         encoding="utf-8",
     )
     fake_jarvis.chmod(0o755)
@@ -52,7 +52,7 @@ def _run_fake_jarvis(tmp_path: Path, argv: list[str]) -> list[str]:
         check=True,
         capture_output=True,
     )
-    return completed.stdout.rstrip(b"\\0").decode().split("\\0")
+    return completed.stdout.decode().splitlines()
 
 
 def test_render_selects_nim_engine_through_the_serve_cli(tmp_path: Path) -> None:
