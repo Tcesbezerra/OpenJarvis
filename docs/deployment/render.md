@@ -46,7 +46,7 @@ generated `OPENJARVIS_API_KEY`.
 - NVIDIA Developer Program hosted NIM access is for development, research
   and evaluation, not production use with real end users.
 - Render Free services spin down when idle and may have cold-start latency.
-- The Render Free filesystem is ephemeral. Files under
+- The Render Free filesystem is ephemeral and no persistent disk is configured. Files under
   `/home/openjarvis/.openjarvis`, including local databases, caches,
   connector tokens and learned state, can be lost on restart, spin-down or
   redeploy.
