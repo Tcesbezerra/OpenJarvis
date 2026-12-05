@@ -44,7 +44,7 @@ jobs:
           assert service["healthCheckPath"] == "/health"
           command = service["dockerCommand"]
           assert "--engine nim" in command
-          assert "--model openai/gpt-oss-20b" in command
+          assert "--model nvidia/nemotron-3.5-lightning-30b-a3b" in command
           env = {item["key"]: item for item in service["envVars"]}
           assert env["OPENJARVIS_API_KEY"].get("generateValue") is True
           assert env["NIM_API_KEY"].get("sync") is False
