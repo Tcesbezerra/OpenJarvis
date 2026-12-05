@@ -75,13 +75,13 @@ def test_render_selects_nim_engine_through_the_serve_cli(tmp_path: Path) -> None
         "--engine",
         "nim",
         "--model",
-        "openai/gpt-oss-20b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
     ]
     parsed = serve.make_context("serve", args[1:])
     assert parsed.params["host"] == "0.0.0.0"
     assert parsed.params["port"] == 10000
     assert parsed.params["engine_key"] == "nim"
-    assert parsed.params["model_name"] == "openai/gpt-oss-20b"
+    assert parsed.params["model_name"] == "nvidia/nemotron-3.5-lightning-30b-a3b"
     assert "OPENJARVIS_ENGINE" not in _env_vars(service)
     assert _env_vars(service)["PORT"] == {"key": "PORT", "value": "10000"}
 
