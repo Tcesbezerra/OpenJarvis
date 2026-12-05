@@ -287,25 +287,57 @@ class NIMEngine(InferenceEngine):
         return [m["id"] for m in data.get("data", [])]
 
     def health(self) -> bool:
+        """Check NIM readiness without treating a slow hosted endpoint as offline.
+
+        NVIDIA-hosted endpoints may take longer than a local NIM process to
+        answer readiness probes. Keep the probe bounded, and log only status
+        codes/exception classes so credentials and response bodies are never
+        written to application logs.
+        """
+        readiness_url = f"{self._api_prefix}/health/ready"
+        models_url = f"{self._api_prefix}/models"
+        probe_timeout = 10.0
+
         try:
             resp = self._client.get(
-                f"{self._api_prefix}/health/ready",
-                timeout=2.0,
+                readiness_url,
+                timeout=probe_timeout,
                 headers=self._get_headers(),
             )
             if resp.status_code == 200:
                 return True
-        except Exception:
-            pass
+            logger.info(
+                "NIM readiness probe at %s returned HTTP %s; checking model endpoint",
+                self._host,
+                resp.status_code,
+            )
+        except Exception as exc:
+            logger.info(
+                "NIM readiness probe at %s failed (%s); checking model endpoint",
+                self._host,
+                type(exc).__name__,
+            )
+
         try:
             resp = self._client.get(
-                f"{self._api_prefix}/models",
-                timeout=2.0,
+                models_url,
+                timeout=probe_timeout,
                 headers=self._get_headers(),
             )
-            return resp.status_code == 200
+            if resp.status_code == 200:
+                return True
+            logger.warning(
+                "NIM model availability check at %s returned HTTP %s",
+                self._host,
+                resp.status_code,
+            )
+            return False
         except Exception as exc:
-            logger.debug("NIM health check failed at %s: %s", self._host, exc)
+            logger.warning(
+                "NIM model availability check at %s failed (%s)",
+                self._host,
+                type(exc).__name__,
+            )
             return False
 
     def close(self) -> None:
